@@ -157,7 +157,9 @@ Retried errors are an explicit allowlist:
 
 Anything else - reverts, nonce/funds errors, decode errors, retry exhaustion -
 propagates up and crashes the process. When in doubt, crash: deterministic
-errors (especially reverts) must never be retried.
+errors (especially reverts) must never be retried. The one exception is a gas
+estimation revert of a timelock op in `RETRY_ON_REVERT` (`src/timelockStage.ts`):
+no tx is sent, so the op is kept `waiting` and retried next iteration.
 
 ## Output
 
