@@ -14,6 +14,7 @@ const timelockInterface = ArbitrumTimelock__factory.createInterface();
 const RETRYABLE_TICKET_MAGIC = "0xa723c008e76e379c55599d2e4d93879beafda79c";
 
 // ready ops gated on an outside condition revert at gas estimation until it holds
+// TODO: remove once the Glamsterdam op executes (isOperationDone on the L1 timelock)
 const RETRY_ON_REVERT = [
   "0xa51f6f9b88ae66e1d2796192ddf00a07794f9dbadf20719c4b0f6c093a17f211", // Glamsterdam L1-pricing AIP fork gate
 ];
