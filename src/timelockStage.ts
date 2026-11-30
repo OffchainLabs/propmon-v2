@@ -5,13 +5,18 @@ import { JsonRpcProvider } from "@ethersproject/providers";
 import { ArbitrumTimelock, ArbitrumTimelock__factory } from "../typechain-types";
 import { Inbox__factory } from "@arbitrum/sdk/dist/lib/abi/factories/Inbox__factory";
 import { Stage, Verdict } from "./stage";
-import { debug, info } from "./log";
+import { debug, info, warn } from "./log";
 
 const timelockInterface = ArbitrumTimelock__factory.createInterface();
 
 // L1ArbitrumTimelock.RETRYABLE_TICKET_MAGIC: ops with this target create a retryable
 // ticket at execution time and need the executor to supply value for it
 const RETRYABLE_TICKET_MAGIC = "0xa723c008e76e379c55599d2e4d93879beafda79c";
+
+// ready ops gated on an outside condition revert at gas estimation until it holds
+const RETRY_ON_REVERT = [
+  "0xa51f6f9b88ae66e1d2796192ddf00a07794f9dbadf20719c4b0f6c093a17f211", // Glamsterdam L1-pricing AIP fork gate
+];
 
 type ScheduledOp = {
   id: string;
@@ -42,7 +47,13 @@ export class TimelockStage extends Stage {
     if (!(await this.timelock.isOperation(opId))) return "dead"; // cancelled
     if (await this.timelock.isOperationDone(opId)) return "skipped";
     if (!(await this.timelock.isOperationReady(opId))) return "waiting";
-    await this.execute(opId, log.transactionHash);
+    try {
+      await this.execute(opId, log.transactionHash);
+    } catch (e: any) {
+      if (e.code !== "UNPREDICTABLE_GAS_LIMIT" || !RETRY_ON_REVERT.includes(opId)) throw e;
+      warn("timelock op reverts, retrying", { address: this.address, opId });
+      return "waiting";
+    }
     return "handled";
   }
 
